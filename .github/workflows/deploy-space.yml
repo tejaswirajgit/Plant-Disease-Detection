@@ -1,0 +1,24 @@
+# Push app code to the HF Space whenever it changes on main.
+# Only the app files: the Space's README.md is its HF card, not this repo's README.
+name: deploy-space
+
+on:
+  push:
+    branches: [main]
+    paths: [app.py, "app/**", "examples/**", requirements.txt]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q huggingface_hub==1.14.0
+      - name: Upload to Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: >
+          hf upload workface/plant-disease-detection . . --repo-type space
+          --include app.py --include "app/**" --include "examples/**" --include requirements.txt
+          --commit-message "Sync from GitHub ${GITHUB_SHA::7}"

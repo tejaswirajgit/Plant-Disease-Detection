@@ -1,7 +1,8 @@
 # Free HF Spaces sleep after 48h without traffic; a cold start (TF + model
 # download) makes the first visitor wait minutes. Ping once a day: 2 chances per
 # 48h window if GitHub skips a cron run, without looking like synthetic traffic.
-# A failed run = Space is down/broken -> GitHub emails you.
+# If the Space is asleep or crashed anyway, restart it via the HF API.
+# A failed run = Space could not be brought up -> GitHub emails you.
 name: keep-space-awake
 
 on:
@@ -13,19 +14,31 @@ permissions:
   actions: write
 
 env:
+  SPACE: workface/plant-disease-detection
   SPACE_URL: https://workface-plant-disease-detection.hf.space/
-  SPACE_API: https://huggingface.co/api/spaces/workface/plant-disease-detection/runtime
 
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Ping Space
-        run: curl -fsS -o /dev/null -w "%{http_code} in %{time_total}s\n" --max-time 120 --retry 6 --retry-delay 30 --retry-all-errors "$SPACE_URL"
-
-      - name: Fail loudly unless Space is RUNNING
-        run: curl -fsS "$SPACE_API" | tee /dev/stderr | grep -q '"stage":"RUNNING"'
+      - name: Restart if sleeping or errored, wait for RUNNING, ping
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          api="https://huggingface.co/api/spaces/$SPACE"
+          stage() { curl -fsS "$api/runtime" | jq -r .stage; }
+          s=$(stage); echo "stage: $s"
+          case "$s" in
+            SLEEPING) curl -fsS -X POST -H "Authorization: Bearer $HF_TOKEN" "$api/restart" ;;
+            *ERROR)   curl -fsS -X POST -H "Authorization: Bearer $HF_TOKEN" "$api/restart?factoryReboot=true" ;;
+          esac
+          for i in $(seq 30); do
+            [ "$s" = RUNNING ] && break
+            sleep 30; s=$(stage); echo "stage: $s"
+          done
+          [ "$s" = RUNNING ]
+          curl -fsS -o /dev/null -w "%{http_code} in %{time_total}s\n" --max-time 120 --retry 5 --retry-delay 30 --retry-all-errors "$SPACE_URL"
 
       # GitHub disables cron workflows after 60 days with no repo activity;
       # re-enabling via the API resets that timer.
