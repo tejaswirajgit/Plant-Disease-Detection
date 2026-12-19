@@ -62,11 +62,12 @@ _patch_gradio_client_for_bool_schemas()
 import gradio as gr  # noqa: E402  (must follow the patch above)
 
 from app.model_utils import ensure_model_present
-from app.predict import MODEL_PATH, predict
+from app.predict import MODEL_PATH, load_model, predict
 
 # Trigger the weights download (or no-op if already on disk) before the UI
 # accepts traffic. On HF Spaces this happens once per cold boot.
 ensure_model_present(MODEL_PATH)
+load_model()  # warm the cache so the first visitor's click isn't the slow one
 
 REPO_URL = "https://github.com/tejaswirajgit/Plant-Disease-Detection"
 EXAMPLES_DIR = Path(__file__).resolve().parent / "examples"
