@@ -1,11 +1,12 @@
 # Free HF Spaces sleep after 48h without traffic; a cold start (TF + model
-# download) makes the first visitor wait minutes. Ping every 6h so it never sleeps.
+# download) makes the first visitor wait minutes. Ping once a day: 2 chances per
+# 48h window if GitHub skips a cron run, without looking like synthetic traffic.
 # A failed run = Space is down/broken -> GitHub emails you.
 name: keep-space-awake
 
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 6 * * *"
   workflow_dispatch:
 
 permissions:

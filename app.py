@@ -82,11 +82,18 @@ def _list_examples() -> list[list[str]] | None:
     return [[str(f)] for f in files] if files else None
 
 
+# ponytail: plain softmax threshold, not real out-of-distribution detection.
+# Live probe: dataset leaves score ~100%, solid-colour junk images 45-77%.
+LOW_CONFIDENCE = 0.80
+
+
 def _format_result(result: dict) -> str:
-    header = (
-        result["condition"]
-        if result["is_healthy"]
-        else f"{result['crop']} — {result['condition']}"
+    header = f"{result['crop']} — {result['condition']}"
+    warning = (
+        ""
+        if result["confidence"] >= LOW_CONFIDENCE
+        else "> ⚠ **Low confidence.** This may not be a clear photo of a single "
+        "leaf from one of the 14 supported crops.\n\n"
     )
 
     top3_lines = []
@@ -101,6 +108,7 @@ def _format_result(result: dict) -> str:
 
     return (
         f"### {header}\n\n"
+        f"{warning}"
         f"- **Crop:** {result['crop']}\n"
         f"- **Condition:** {result['condition']}\n"
         f"- **Healthy:** {'yes' if result['is_healthy'] else 'no'}\n"
